@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------- Better Auth core models (per better-auth docs) ----------
+
+model User {
+  id            String   @id
+  name          String
+  email         String
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions     Session[]
+  accounts     Account[]
+  guests       Guest[]
+  asoEbiGroups AsoEbiGroup[]
+  events       Event[]
+  vendors      Vendor[]
+  cashGifts    CashGift[]
+  tables       SeatingTable[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------- AsoEbi Manager app models (all scoped by userId) ----------
+// SQLite has no Prisma enums: category/status fields are strings validated by Zod.
+
+model Guest {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  phone      String?
+  category   String // FAMILY | FRIENDS | COLLEAGUES | VILLAGE
+  rsvpStatus String   @default("PENDING") // PENDING | ATTENDING | DECLINED
+  partySize  Int      @default(1)
+  tableId    String?
+  table      SeatingTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+  @@map("guest")
+}
+
+model AsoEbiGroup {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  fabric     String
+  priceNaira Int
+  members    AsoEbiMember[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+  @@map("aso_ebi_group")
+}
+
+model AsoEbiMember {
+  id              String      @id @default(cuid())
+  userId          String
+  groupId         String
+  group           AsoEbiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name            String
+  paymentStatus   String      @default("UNPAID") // UNPAID | PARTIAL | PAID
+  amountPaidNaira Int         @default(0)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([userId])
+  @@index([groupId])
+  @@map("aso_ebi_member")
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  type      String // INTRODUCTION | TRADITIONAL | WHITE_WEDDING | RECEPTION | THANKSGIVING
+  date      DateTime
+  venue     String
+  notes     String?
+  cashGifts CashGift[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("event")
+}
+
+model Vendor {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  category    String // CATERER | MC | DJ | LIVE_BAND | DECORATOR | PHOTOGRAPHER | MAKEUP | OTHER
+  budgetNaira Int
+  paidNaira   Int      @default(0)
+  phone       String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@map("vendor")
+}
+
+model CashGift {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  giverName  String
+  amountNaira Int
+  method     String // SPRAY | TRANSFER | ENVELOPE
+  note       String?
+  eventId    String?
+  event      Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+  @@map("cash_gift")
+}
+
+model SeatingTable {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  capacity  Int
+  guests    Guest[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("seating_table")
+}

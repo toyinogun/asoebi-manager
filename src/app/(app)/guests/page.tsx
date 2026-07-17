@@ -80,6 +80,11 @@ export default function GuestsPage() {
   }
 
   const totalHeads = guests.reduce((sum, g) => sum + g.partySize, 0);
+  const rsvpCounts = {
+    ATTENDING: guests.filter((g) => g.rsvpStatus === "ATTENDING").length,
+    PENDING: guests.filter((g) => g.rsvpStatus === "PENDING").length,
+    DECLINED: guests.filter((g) => g.rsvpStatus === "DECLINED").length,
+  };
 
   return (
     <div>
@@ -87,6 +92,21 @@ export default function GuestsPage() {
         title="Guests & RSVP"
         subtitle={`${guests.length} invitations · ${totalHeads} expected heads`}
       />
+
+      <div
+        data-testid="rsvp-summary"
+        className="mb-6 flex flex-wrap items-center gap-2 text-sm text-stone-600"
+      >
+        <span className="mr-1 text-xs font-medium tracking-wide text-stone-500 uppercase">
+          RSVP tracking
+        </span>
+        {RSVP.map((s) => (
+          <span key={s} className="flex items-center gap-1.5">
+            <Badge value={s} />
+            <span data-testid={`rsvp-count-${s}`}>{rsvpCounts[s]}</span>
+          </span>
+        ))}
+      </div>
 
       <Card className="mb-6">
         <h2 className="mb-3 font-medium text-stone-900">Add a guest</h2>

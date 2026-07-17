@@ -36,7 +36,7 @@ export default function Home() {
         <p className="text-sm font-medium uppercase tracking-widest text-amber-600">
           For the owambe of the year
         </p>
-        <h1 className="mx-auto mt-4 max-w-2xl text-4xl font-semibold leading-tight text-stone-900 sm:text-5xl">
+        <h1 className="mx-auto mt-4 max-w-2xl font-display text-4xl font-semibold leading-tight text-stone-900 sm:text-6xl">
           Plan your Nigerian wedding without losing a single kobo — or guest.
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-stone-600">
@@ -54,7 +54,7 @@ export default function Home() {
       <section className="mt-20 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map(([title, body]) => (
           <div key={title} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h2 className="font-medium text-emerald-900">{title}</h2>
+            <h2 className="font-display text-lg font-medium text-emerald-900">{title}</h2>
             <p className="mt-2 text-sm text-stone-600">{body}</p>
           </div>
         ))}

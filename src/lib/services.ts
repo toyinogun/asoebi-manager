@@ -238,3 +238,338 @@ export async function deleteTable(db: Db, userId: string, id: string) {
   const { count } = await db.seatingTable.deleteMany({ where: { id, userId } });
   return count > 0;
 }
+
+// ---------- Checklist ----------
+export const listChecklistTasks = (db: Db, userId: string) =>
+  db.checklistTask.findMany({
+    where: { userId },
+    orderBy: [{ completed: "asc" }, { dueDate: "asc" }, { createdAt: "asc" }],
+  });
+
+export const getChecklistTask = (db: Db, userId: string, id: string) =>
+  db.checklistTask.findFirst({ where: { id, userId } });
+
+export const createChecklistTask = (
+  db: Db,
+  userId: string,
+  data: { title: string; dueDate?: string | null; completed?: boolean },
+) =>
+  db.checklistTask.create({
+    data: {
+      title: data.title,
+      completed: data.completed ?? false,
+      dueDate: data.dueDate ? new Date(data.dueDate) : null,
+      userId,
+    },
+  });
+
+export async function updateChecklistTask(
+  db: Db,
+  userId: string,
+  id: string,
+  data: Partial<{ title: string; dueDate: string | null; completed: boolean }>,
+) {
+  const existing = await db.checklistTask.findFirst({ where: { id, userId } });
+  if (!existing) return null;
+  const { dueDate, ...rest } = data;
+  return db.checklistTask.update({
+    where: { id },
+    data: {
+      ...rest,
+      ...(dueDate !== undefined ? { dueDate: dueDate ? new Date(dueDate) : null } : {}),
+    },
+  });
+}
+
+export async function deleteChecklistTask(db: Db, userId: string, id: string) {
+  const { count } = await db.checklistTask.deleteMany({ where: { id, userId } });
+  return count > 0;
+}
+
+// ---------- Wedding profile (singleton per user) ----------
+export const getWeddingProfile = (db: Db, userId: string) =>
+  db.weddingProfile.findUnique({ where: { userId }, include: { heroPhoto: true } });
+
+export async function upsertWeddingProfile(
+  db: Db,
+  userId: string,
+  data: {
+    slug: string;
+    coupleNames: string;
+    story?: string | null;
+    weddingDate?: string | null;
+    heroPhotoId?: string | null;
+  },
+) {
+  // Slug must be globally unique; reject one already owned by another user.
+  const clash = await db.weddingProfile.findUnique({ where: { slug: data.slug } });
+  if (clash && clash.userId !== userId) return null;
+  if (data.heroPhotoId) {
+    const photo = await db.photo.findFirst({ where: { id: data.heroPhotoId, userId } });
+    if (!photo) return null;
+  }
+  const values = {
+    slug: data.slug,
+    coupleNames: data.coupleNames,
+    story: data.story ?? null,
+    weddingDate: data.weddingDate ? new Date(data.weddingDate) : null,
+    heroPhotoId: data.heroPhotoId ?? null,
+  };
+  return db.weddingProfile.upsert({
+    where: { userId },
+    update: values,
+    create: { ...values, userId },
+  });
+}
+
+// Everything the public site needs, fetched by slug. Null → 404.
+export const getPublicWeddingSite = (db: Db, slug: string) =>
+  db.weddingProfile.findUnique({
+    where: { slug },
+    include: {
+      heroPhoto: true,
+      user: {
+        select: {
+          name: true,
+          events: { orderBy: { date: "asc" } },
+          partyMembers: { include: { photo: true }, orderBy: { createdAt: "asc" } },
+          wishlistItems: { include: { photo: true }, orderBy: { createdAt: "asc" } },
+          albums: {
+            include: { photos: { orderBy: { createdAt: "asc" } } },
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      },
+    },
+  });
+
+export async function submitPublicRsvp(
+  db: Db,
+  data: { slug: string; guestName: string; rsvpStatus: string; partySize?: number },
+) {
+  const profile = await db.weddingProfile.findUnique({ where: { slug: data.slug } });
+  if (!profile) return null;
+  const guests = await db.guest.findMany({ where: { userId: profile.userId } });
+  const wanted = data.guestName.trim().toLowerCase();
+  // SQLite Prisma has no case-insensitive filter — match in JS (guest lists are small).
+  const guest = guests.find((g) => g.name.trim().toLowerCase() === wanted);
+  if (!guest) return null;
+  return db.guest.update({
+    where: { id: guest.id },
+    data: {
+      rsvpStatus: data.rsvpStatus,
+      ...(data.partySize ? { partySize: data.partySize } : {}),
+    },
+  });
+}
+
+export async function claimPublicWishlistItem(
+  db: Db,
+  data: { slug: string; itemId: string; guestName: string },
+) {
+  const profile = await db.weddingProfile.findUnique({ where: { slug: data.slug } });
+  if (!profile) return null;
+  const item = await db.wishlistItem.findFirst({
+    where: { id: data.itemId, userId: profile.userId },
+  });
+  if (!item) return null;
+  if (item.claimedByName) return "taken";
+  return db.wishlistItem.update({
+    where: { id: item.id },
+    data: { claimedByName: data.guestName.trim(), claimedAt: new Date() },
+  });
+}
+
+// ---------- Invitations ----------
+export const listInvitations = (db: Db, userId: string) =>
+  db.invitation.findMany({
+    where: { userId },
+    include: { event: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+export const getInvitation = (db: Db, userId: string, id: string) =>
+  db.invitation.findFirst({ where: { id, userId }, include: { event: true } });
+
+export async function createInvitation(
+  db: Db,
+  userId: string,
+  data: { eventId: string; headline: string; message?: string | null },
+) {
+  const event = await db.event.findFirst({ where: { id: data.eventId, userId } });
+  if (!event) return null;
+  return db.invitation.create({ data: { ...data, userId }, include: { event: true } });
+}
+
+export async function updateInvitation(
+  db: Db,
+  userId: string,
+  id: string,
+  data: Partial<{ eventId: string; headline: string; message: string | null }>,
+) {
+  const existing = await db.invitation.findFirst({ where: { id, userId } });
+  if (!existing) return null;
+  if (data.eventId) {
+    const event = await db.event.findFirst({ where: { id: data.eventId, userId } });
+    if (!event) return null;
+  }
+  return db.invitation.update({ where: { id }, data, include: { event: true } });
+}
+
+export async function deleteInvitation(db: Db, userId: string, id: string) {
+  const { count } = await db.invitation.deleteMany({ where: { id, userId } });
+  return count > 0;
+}
+
+// ---------- Wishlist ----------
+export const listWishlistItems = (db: Db, userId: string) =>
+  db.wishlistItem.findMany({
+    where: { userId },
+    include: { photo: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+export const getWishlistItem = (db: Db, userId: string, id: string) =>
+  db.wishlistItem.findFirst({ where: { id, userId }, include: { photo: true } });
+
+export async function createWishlistItem(
+  db: Db,
+  userId: string,
+  data: { name: string; priceNaira: number; photoId?: string | null },
+) {
+  if (data.photoId) {
+    const photo = await db.photo.findFirst({ where: { id: data.photoId, userId } });
+    if (!photo) return null;
+  }
+  return db.wishlistItem.create({ data: { ...data, userId } });
+}
+
+export async function updateWishlistItem(
+  db: Db,
+  userId: string,
+  id: string,
+  data: Partial<{ name: string; priceNaira: number; photoId: string | null; claimedByName: string | null }>,
+) {
+  const existing = await db.wishlistItem.findFirst({ where: { id, userId } });
+  if (!existing) return null;
+  if (data.photoId) {
+    const photo = await db.photo.findFirst({ where: { id: data.photoId, userId } });
+    if (!photo) return null;
+  }
+  const { claimedByName, ...rest } = data;
+  return db.wishlistItem.update({
+    where: { id },
+    data: {
+      ...rest,
+      ...(claimedByName !== undefined
+        ? { claimedByName, claimedAt: claimedByName ? new Date() : null }
+        : {}),
+    },
+  });
+}
+
+export async function deleteWishlistItem(db: Db, userId: string, id: string) {
+  const { count } = await db.wishlistItem.deleteMany({ where: { id, userId } });
+  return count > 0;
+}
+
+// ---------- Photobook (albums & photos) ----------
+export const listAlbums = (db: Db, userId: string) =>
+  db.album.findMany({
+    where: { userId },
+    include: { photos: { orderBy: { createdAt: "asc" } } },
+    orderBy: { createdAt: "asc" },
+  });
+
+export const getAlbum = (db: Db, userId: string, id: string) =>
+  db.album.findFirst({ where: { id, userId }, include: { photos: true } });
+
+export const createAlbum = (db: Db, userId: string, data: { name: string }) =>
+  db.album.create({ data: { ...data, userId } });
+
+export async function updateAlbum(
+  db: Db,
+  userId: string,
+  id: string,
+  data: Partial<{ name: string }>,
+) {
+  const existing = await db.album.findFirst({ where: { id, userId } });
+  if (!existing) return null;
+  return db.album.update({ where: { id }, data });
+}
+
+export async function deleteAlbum(db: Db, userId: string, id: string) {
+  const { count } = await db.album.deleteMany({ where: { id, userId } });
+  return count > 0;
+}
+
+export const listPhotos = (db: Db, userId: string) =>
+  db.photo.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
+
+export async function createPhoto(
+  db: Db,
+  userId: string,
+  data: {
+    albumId?: string | null;
+    filename: string;
+    originalName: string;
+    mimeType: string;
+    caption?: string | null;
+  },
+) {
+  if (data.albumId) {
+    const album = await db.album.findFirst({ where: { id: data.albumId, userId } });
+    if (!album) return null;
+  }
+  return db.photo.create({ data: { ...data, userId } });
+}
+
+export async function deletePhoto(db: Db, userId: string, id: string) {
+  const photo = await db.photo.findFirst({ where: { id, userId } });
+  if (!photo) return null;
+  await db.photo.delete({ where: { id } });
+  return photo; // caller removes the file from disk
+}
+
+// ---------- Wedding party ----------
+export const listPartyMembers = (db: Db, userId: string) =>
+  db.weddingPartyMember.findMany({
+    where: { userId },
+    include: { photo: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+export const getPartyMember = (db: Db, userId: string, id: string) =>
+  db.weddingPartyMember.findFirst({ where: { id, userId }, include: { photo: true } });
+
+export async function createPartyMember(
+  db: Db,
+  userId: string,
+  data: { name: string; role: string; photoId?: string | null },
+) {
+  if (data.photoId) {
+    const photo = await db.photo.findFirst({ where: { id: data.photoId, userId } });
+    if (!photo) return null;
+  }
+  return db.weddingPartyMember.create({ data: { ...data, userId } });
+}
+
+export async function updatePartyMember(
+  db: Db,
+  userId: string,
+  id: string,
+  data: Partial<{ name: string; role: string; photoId: string | null }>,
+) {
+  const existing = await db.weddingPartyMember.findFirst({ where: { id, userId } });
+  if (!existing) return null;
+  if (data.photoId) {
+    const photo = await db.photo.findFirst({ where: { id: data.photoId, userId } });
+    if (!photo) return null;
+  }
+  return db.weddingPartyMember.update({ where: { id }, data });
+}
+
+export async function deletePartyMember(db: Db, userId: string, id: string) {
+  const { count } = await db.weddingPartyMember.deleteMany({ where: { id, userId } });
+  return count > 0;
+}

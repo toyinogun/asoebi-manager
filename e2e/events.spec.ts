@@ -11,5 +11,5 @@ test("a signed-in user can schedule a wedding event", async ({ page }) => {
   await page.getByTestId("event-submit").click();
 
   await expect(page.getByText(name)).toBeVisible();
-  await expect(page.getByText("All Saints Church, Onitsha")).toBeVisible();
+  await expect(page.getByText("All Saints Church, Onitsha").first()).toBeVisible();
 });

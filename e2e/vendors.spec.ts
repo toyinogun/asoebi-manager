@@ -13,6 +13,11 @@ test("adding a vendor expense changes the budget total", async ({ page }) => {
     .locator("p")
     .nth(1);
   await expect(totalCard).toBeVisible();
+  // Wait for a seeded vendor row before reading the total — the empty-state
+  // placeholder row also lives in tbody, so wait for real data.
+  await expect(
+    page.getByRole("row", { name: /Mama Put Royal Catering/ }),
+  ).toBeVisible();
   const before = parseNaira((await totalCard.textContent()) ?? "0");
 
   const name = `E2E Vendor ${Date.now()}`;

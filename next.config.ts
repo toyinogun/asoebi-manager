@@ -18,6 +18,9 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Photos are served from the local uploads dir via an API route; the image
+  // optimizer adds nothing locally and would need sharp in production.
+  images: { unoptimized: true },
   async headers() {
     return [
       {

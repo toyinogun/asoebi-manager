@@ -1,6 +1,18 @@
 import "dotenv/config";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { auth } from "../src/lib/auth";
 import { prisma } from "../src/lib/prisma";
+import { gradientPng, type Rgb } from "./seed-assets";
+
+const UPLOAD_DIR = path.join(process.cwd(), "uploads");
+
+// Deterministic filenames so re-seeding overwrites instead of orphaning files.
+function writeSeedImage(name: string, w: number, h: number, top: Rgb, bottom: Rgb) {
+  mkdirSync(UPLOAD_DIR, { recursive: true });
+  writeFileSync(path.join(UPLOAD_DIR, name), gradientPng(w, h, top, bottom));
+  return name;
+}
 
 const DEMO_USERS = [
   {
@@ -129,6 +141,138 @@ async function seedAdaeze(userId: string) {
   });
 }
 
+async function seedAdaezePhase2(userId: string) {
+  // Photo helper: writes a local gradient PNG and registers it.
+  async function photo(
+    name: string,
+    caption: string | null,
+    top: Rgb,
+    bottom: Rgb,
+    albumId?: string,
+    size: [number, number] = [800, 600],
+  ) {
+    const filename = writeSeedImage(name, size[0], size[1], top, bottom);
+    return prisma.photo.create({
+      data: {
+        userId,
+        albumId: albumId ?? null,
+        filename,
+        originalName: name,
+        mimeType: "image/png",
+        caption,
+      },
+    });
+  }
+
+  // Photobook album with gallery photos.
+  const album = await prisma.album.create({
+    data: { userId, name: "Pre-Wedding Shoot" },
+  });
+  const gallery = [
+    await photo("seed-ada-gallery-1.png", "Golden hour in Enugu", [217, 119, 6], [120, 53, 15], album.id),
+    await photo("seed-ada-gallery-2.png", "The proposal at Miliken Hill", [6, 95, 70], [2, 44, 34], album.id),
+    await photo("seed-ada-gallery-3.png", "Aso-ebi fabric selection", [190, 24, 93], [80, 7, 36], album.id),
+    await photo("seed-ada-gallery-4.png", "Introduction day smiles", [180, 83, 9], [69, 26, 3], album.id),
+    await photo("seed-ada-gallery-5.png", "Coral beads and lace", [15, 118, 110], [19, 78, 74], album.id),
+    await photo("seed-ada-gallery-6.png", "Dancing practice", [146, 64, 14], [41, 37, 36], album.id),
+  ];
+
+  const hero = await photo("seed-ada-hero.png", null, [4, 120, 87], [2, 44, 34], undefined, [1600, 900]);
+
+  await prisma.weddingProfile.create({
+    data: {
+      userId,
+      slug: "adaeze-and-emeka",
+      coupleNames: "Adaeze & Emeka",
+      weddingDate: new Date("2026-11-21T09:00:00.000Z"),
+      heroPhotoId: hero.id,
+      story:
+        "We met at a friend's traditional wedding in Enugu in 2021 — Emeka was " +
+        "the best man, Adaeze led the aso-ebi train. One plate of abacha and " +
+        "two hours of conversation later, we knew. Five years on, our families " +
+        "have broken kola together and we are ready to dance into forever. " +
+        "Join us from the Iku Aka in September to the thanksgiving in November.",
+    },
+  });
+
+  // Default Nigerian wedding checklist.
+  await prisma.checklistTask.createMany({
+    data: [
+      { userId, title: "Set wedding date with both families", dueDate: new Date("2026-06-01T00:00:00.000Z"), completed: true },
+      { userId, title: "Agree bride price list with Umunna", dueDate: new Date("2026-07-15T00:00:00.000Z"), completed: true },
+      { userId, title: "Book traditional engagement venue", dueDate: new Date("2026-08-01T00:00:00.000Z"), completed: true },
+      { userId, title: "Order aso-ebi fabric for both families", dueDate: new Date("2026-08-20T00:00:00.000Z"), completed: false },
+      { userId, title: "Book caterer and confirm menu tasting", dueDate: new Date("2026-09-10T00:00:00.000Z"), completed: false },
+      { userId, title: "Print and share invitation cards", dueDate: new Date("2026-09-30T00:00:00.000Z"), completed: false },
+      { userId, title: "Confirm MC, DJ and live band", dueDate: new Date("2026-10-10T00:00:00.000Z"), completed: false },
+      { userId, title: "Order souvenirs for guests", dueDate: new Date("2026-10-25T00:00:00.000Z"), completed: false },
+      { userId, title: "Final venue walkthrough and seating plan", dueDate: new Date("2026-11-10T00:00:00.000Z"), completed: false },
+      { userId, title: "Collect wedding rings", dueDate: new Date("2026-11-15T00:00:00.000Z"), completed: false },
+    ],
+  });
+
+  // Wishlist with one already-claimed item.
+  const wishPhotos = [
+    await photo("seed-ada-wish-1.png", null, [55, 65, 81], [17, 24, 39]),
+    await photo("seed-ada-wish-2.png", null, [153, 27, 27], [69, 10, 10]),
+    await photo("seed-ada-wish-3.png", null, [30, 64, 175], [23, 37, 84]),
+  ];
+  await prisma.wishlistItem.createMany({
+    data: [
+      { userId, name: "KitchenAid Stand Mixer", priceNaira: 850000, photoId: wishPhotos[0].id },
+      { userId, name: "10kVA Generator", priceNaira: 1250000, photoId: wishPhotos[1].id },
+      { userId, name: "Samsung 55\" Smart TV", priceNaira: 950000, photoId: wishPhotos[2].id, claimedByName: "Chinwe Eze", claimedAt: new Date("2026-07-01T12:00:00.000Z") },
+      { userId, name: "Le Creuset Cookware Set", priceNaira: 680000 },
+      { userId, name: "Honeymoon Contribution (Zanzibar)", priceNaira: 2000000 },
+    ],
+  });
+
+  // Wedding party with photos.
+  const partyDefs: Array<[string, string, Rgb, Rgb]> = [
+    ["Chinwe Eze", "CHIEF_BRIDESMAID", [190, 24, 93], [131, 24, 67]],
+    ["Somto Anyanwu", "BEST_MAN", [30, 58, 138], [23, 37, 84]],
+    ["Adanna Chukwu", "BRIDESMAID", [219, 39, 119], [157, 23, 77]],
+    ["Oluchi Mbah", "BRIDESMAID", [236, 72, 153], [190, 24, 93]],
+    ["Ikenna Obi", "GROOMSMAN", [37, 99, 235], [30, 58, 138]],
+    ["Kamsi Nwosu", "LITTLE_BRIDE", [251, 191, 36], [180, 83, 9]],
+    ["Chidera Okafor", "PAGE_BOY", [16, 185, 129], [6, 95, 70]],
+  ];
+  for (const [i, [name, role, top, bottom]] of partyDefs.entries()) {
+    const p = await photo(`seed-ada-party-${i + 1}.png`, null, top, bottom, undefined, [400, 400]);
+    await prisma.weddingPartyMember.create({
+      data: { userId, name, role, photoId: p.id },
+    });
+  }
+
+  // Digital invitations for the two headline events.
+  const events = await prisma.event.findMany({ where: { userId } });
+  const trad = events.find((e) => e.type === "TRADITIONAL");
+  const reception = events.find((e) => e.type === "RECEPTION");
+  await prisma.invitation.createMany({
+    data: [
+      trad && {
+        userId,
+        eventId: trad.id,
+        headline: "You are warmly invited to our Igba Nkwu",
+        message:
+          "The Okonkwo and Nwosu families request the honour of your presence " +
+          "as Adaeze and Emeka take the first steps into forever. Come in your " +
+          "finest coral and gold.",
+      },
+      reception && {
+        userId,
+        eventId: reception.id,
+        headline: "Dance with us at our reception",
+        message:
+          "Owambe! Join Adaeze & Emeka at the Golden Royale Hotel — live band, " +
+          "jollof and joy. Aso-ebi: coral and gold.",
+      },
+    ].filter((x): x is NonNullable<typeof x> => Boolean(x)),
+  });
+
+  return { gallery: gallery.length };
+}
+
 async function seedFunmilayo(userId: string) {
   const engagement = await prisma.event.create({
     data: {
@@ -220,8 +364,15 @@ async function seedFunmilayo(userId: string) {
 
 async function main() {
   // Idempotent: remove previous demo users (cascade wipes their data), re-seed.
+  // Also purge throwaway e2e sign-up users (email like `e2e-<ts>@demo.ng`) so
+  // repeated test runs don't accumulate in the demo database.
   await prisma.user.deleteMany({
-    where: { email: { in: DEMO_USERS.map((u) => u.email) } },
+    where: {
+      OR: [
+        { email: { in: DEMO_USERS.map((u) => u.email) } },
+        { email: { startsWith: "e2e-" } },
+      ],
+    },
   });
 
   const ids: string[] = [];
@@ -238,6 +389,7 @@ async function main() {
   }
 
   await seedAdaeze(ids[0]);
+  await seedAdaezePhase2(ids[0]);
   await seedFunmilayo(ids[1]);
 
   const counts = {
@@ -247,6 +399,12 @@ async function main() {
     vendors: await prisma.vendor.count(),
     asoEbiGroups: await prisma.asoEbiGroup.count(),
     cashGifts: await prisma.cashGift.count(),
+    checklistTasks: await prisma.checklistTask.count(),
+    profiles: await prisma.weddingProfile.count(),
+    invitations: await prisma.invitation.count(),
+    wishlistItems: await prisma.wishlistItem.count(),
+    photos: await prisma.photo.count(),
+    partyMembers: await prisma.weddingPartyMember.count(),
   };
   process.stdout.write(`Seed complete: ${JSON.stringify(counts)}\n`);
 }

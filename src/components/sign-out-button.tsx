@@ -14,7 +14,7 @@ export function SignOutButton() {
         router.push("/sign-in");
         router.refresh();
       }}
-      className="w-full rounded-lg border border-emerald-700 px-3 py-2 text-left text-sm text-emerald-100 hover:bg-emerald-800"
+      className="shrink-0 rounded-lg border border-emerald-700 px-3 py-2 text-left text-sm whitespace-nowrap text-emerald-100 hover:bg-emerald-800 md:w-full"
     >
       Sign out
     </button>

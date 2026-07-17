@@ -21,6 +21,7 @@ breaking what exists.
   defects (overflow, misalignment, poor contrast, broken spacing) before
   proceeding.
 - Update FEATURES.md and SECURITY.md in the same style as existing entries.
+- Every test command must be runnable from a clean checkout with no pre-existing server; suites requiring HTTP must manage their  own server lifecycle. Runtime skips are forbidden — a test that cannot set up must fail."
 
 ## New features (each couple-scoped like existing entities)
 

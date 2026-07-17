@@ -62,3 +62,62 @@ export interface SeatingTable {
   capacity: number;
   guests: Guest[];
 }
+
+// ---------- Phase 2 ----------
+
+export interface ChecklistTask {
+  id: string;
+  title: string;
+  dueDate: string | null;
+  completed: boolean;
+}
+
+export interface WeddingProfile {
+  id: string;
+  slug: string;
+  coupleNames: string;
+  story: string | null;
+  weddingDate: string | null;
+  heroPhotoId: string | null;
+}
+
+export interface Invitation {
+  id: string;
+  eventId: string;
+  headline: string;
+  message: string | null;
+  event: WeddingEvent;
+}
+
+export interface Photo {
+  id: string;
+  albumId: string | null;
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  caption: string | null;
+}
+
+export interface WishlistItem {
+  id: string;
+  name: string;
+  priceNaira: number;
+  photoId: string | null;
+  photo: Photo | null;
+  claimedByName: string | null;
+  claimedAt: string | null;
+}
+
+export interface Album {
+  id: string;
+  name: string;
+  photos: Photo[];
+}
+
+export interface PartyMember {
+  id: string;
+  name: string;
+  role: string;
+  photoId: string | null;
+  photo: Photo | null;
+}

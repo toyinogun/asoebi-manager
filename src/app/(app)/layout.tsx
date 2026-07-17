@@ -6,12 +6,18 @@ import { SignOutButton } from "@/components/sign-out-button";
 
 const NAV = [
   ["/dashboard", "Dashboard"],
+  ["/checklist", "Checklist"],
   ["/guests", "Guests & RSVP"],
   ["/aso-ebi", "Aso-Ebi"],
   ["/events", "Events"],
+  ["/invitations", "Invitations"],
   ["/vendors", "Vendors & Budget"],
   ["/gifts", "Cash Gifts"],
+  ["/wishlist", "Wishlist"],
+  ["/photos", "Photobook"],
+  ["/party", "Wedding Party"],
   ["/seating", "Seating Chart"],
+  ["/website", "Wedding Website"],
   ["/export", "Invitation List"],
 ] as const;
 

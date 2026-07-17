@@ -21,5 +21,11 @@ export const config = {
     "/gifts/:path*",
     "/seating/:path*",
     "/export/:path*",
+    "/checklist/:path*",
+    "/invitations/:path*",
+    "/wishlist/:path*",
+    "/photos/:path*",
+    "/party/:path*",
+    "/website/:path*",
   ],
 };

@@ -9,7 +9,7 @@ import type {
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <header className="mb-6">
-      <h1 className="text-2xl font-semibold text-stone-900">{title}</h1>
+      <h1 className="font-display text-3xl font-semibold text-stone-900">{title}</h1>
       {subtitle ? <p className="mt-1 text-sm text-stone-500">{subtitle}</p> : null}
     </header>
   );
@@ -104,5 +104,35 @@ export function ErrorNote({ message }: { message: string | null }) {
     <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
       {message}
     </p>
+  );
+}
+
+// Designed empty state for every list view (per Phase 2 design spec).
+export function EmptyState({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50/60 px-6 py-10 text-center">
+      <p className="font-display text-lg text-stone-700">{title}</p>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-stone-500">{hint}</p>
+      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
+    </div>
+  );
+}
+
+// Skeleton rows shown while a list view loads.
+export function LoadingRows({ rows = 3 }: { rows?: number }) {
+  return (
+    <div aria-hidden className="animate-pulse space-y-3">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="h-12 rounded-lg bg-stone-200/70" />
+      ))}
+    </div>
   );
 }

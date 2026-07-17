@@ -26,6 +26,13 @@ model User {
   vendors      Vendor[]
   cashGifts    CashGift[]
   tables       SeatingTable[]
+  checklistTasks ChecklistTask[]
+  weddingProfile WeddingProfile?
+  invitations    Invitation[]
+  wishlistItems  WishlistItem[]
+  albums         Album[]
+  photos         Photo[]
+  partyMembers   WeddingPartyMember[]
 
   @@unique([email])
   @@map("user")
@@ -139,8 +146,9 @@ model Event {
   type      String // INTRODUCTION | TRADITIONAL | WHITE_WEDDING | RECEPTION | THANKSGIVING
   date      DateTime
   venue     String
-  notes     String?
-  cashGifts CashGift[]
+  notes       String?
+  cashGifts   CashGift[]
+  invitations Invitation[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -194,4 +202,118 @@ model SeatingTable {
 
   @@index([userId])
   @@map("seating_table")
+}
+
+// ---------- Phase 2 models (all scoped by userId, same conventions) ----------
+
+model ChecklistTask {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  dueDate   DateTime?
+  completed Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("checklist_task")
+}
+
+model WeddingProfile {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug        String    @unique
+  coupleNames String // e.g. "Adaeze & Emeka"
+  story       String?
+  weddingDate DateTime?
+  heroPhotoId String?
+  heroPhoto   Photo?    @relation("HeroPhoto", fields: [heroPhotoId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("wedding_profile")
+}
+
+model Invitation {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  headline  String
+  message   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([eventId])
+  @@map("invitation")
+}
+
+model WishlistItem {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  priceNaira    Int
+  photoId       String?
+  photo         Photo?    @relation("WishlistPhoto", fields: [photoId], references: [id], onDelete: SetNull)
+  claimedByName String?
+  claimedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("wishlist_item")
+}
+
+model Album {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name     String
+  photos    Photo[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("album")
+}
+
+model Photo {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  albumId      String?
+  album        Album?   @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  filename     String // generated server-side, never the client filename
+  originalName String
+  mimeType     String
+  caption      String?
+  createdAt    DateTime @default(now())
+
+  heroOf       WeddingProfile[]     @relation("HeroPhoto")
+  wishlistFor  WishlistItem[]       @relation("WishlistPhoto")
+  partyFor     WeddingPartyMember[] @relation("PartyPhoto")
+
+  @@index([userId])
+  @@index([albumId])
+  @@map("photo")
+}
+
+model WeddingPartyMember {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  role      String // CHIEF_BRIDESMAID | BEST_MAN | BRIDESMAID | GROOMSMAN | LITTLE_BRIDE | PAGE_BOY | FLOWER_GIRL
+  photoId   String?
+  photo     Photo?   @relation("PartyPhoto", fields: [photoId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("wedding_party_member")
 }

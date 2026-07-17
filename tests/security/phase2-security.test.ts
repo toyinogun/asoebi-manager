@@ -54,6 +54,21 @@ function authed(cookie: string, method: string, path: string, body?: unknown) {
   });
 }
 
+// The public endpoints are rate-limited by client IP. Each test passes a
+// distinct X-Forwarded-For so validation/exposure tests never share a bucket
+// with the rate-limit tests (which deliberately exhaust one IP's budget).
+function publicPost(path: string, body: unknown, ip: string) {
+  return fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: BASE,
+      "X-Forwarded-For": ip,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
 function pngFile(name: string, type = "image/png") {
   // Valid PNG magic bytes followed by junk — enough for the sniffer.
   const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -101,33 +116,29 @@ describe("public wedding site exposure is exactly the three allowed routes", () 
   });
 
   it("returns 404 for a public RSVP against an unknown slug", async () => {
-    const res = await fetch(`${BASE}/api/public/rsvp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: BASE },
-      body: JSON.stringify({
-        slug: "definitely-not-a-wedding",
-        guestName: "Anyone",
-        rsvpStatus: "ATTENDING",
-      }),
-    });
+    const res = await publicPost(
+      "/api/public/rsvp",
+      { slug: "definitely-not-a-wedding", guestName: "Anyone", rsvpStatus: "ATTENDING" },
+      "10.0.0.1",
+    );
     expect(res.status).toBe(404);
   });
 
   it("rejects an invalid public RSVP payload with 400", async () => {
-    const res = await fetch(`${BASE}/api/public/rsvp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: BASE },
-      body: JSON.stringify({ slug: "adaeze-and-emeka", rsvpStatus: "MAYBE" }),
-    });
+    const res = await publicPost(
+      "/api/public/rsvp",
+      { slug: "adaeze-and-emeka", rsvpStatus: "MAYBE" },
+      "10.0.0.2",
+    );
     expect(res.status).toBe(400);
   });
 
   it("rejects an invalid wishlist claim payload with 400", async () => {
-    const res = await fetch(`${BASE}/api/public/wishlist-claim`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: BASE },
-      body: JSON.stringify({ slug: "adaeze-and-emeka" }),
-    });
+    const res = await publicPost(
+      "/api/public/wishlist-claim",
+      { slug: "adaeze-and-emeka" },
+      "10.0.0.3",
+    );
     expect(res.status).toBe(400);
   });
 
@@ -141,15 +152,11 @@ describe("public wedding site exposure is exactly the three allowed routes", () 
     };
     const claimed = data.find((i) => i.claimedByName);
     expect(claimed, "seed contains a claimed item").toBeTruthy();
-    const res = await fetch(`${BASE}/api/public/wishlist-claim`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: BASE },
-      body: JSON.stringify({
-        slug: "adaeze-and-emeka",
-        itemId: claimed!.id,
-        guestName: "Second Claimer",
-      }),
-    });
+    const res = await publicPost(
+      "/api/public/wishlist-claim",
+      { slug: "adaeze-and-emeka", itemId: claimed!.id, guestName: "Second Claimer" },
+      "10.0.0.4",
+    );
     expect(res.status).toBe(409);
   });
 });
@@ -279,15 +286,11 @@ describe("public endpoint rate limiting", () => {
   it("returns 429 after repeated public RSVP submissions", async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 8; i++) {
-      const res = await fetch(`${BASE}/api/public/rsvp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Origin: BASE },
-        body: JSON.stringify({
-          slug: "adaeze-and-emeka",
-          guestName: `Nobody ${i}`,
-          rsvpStatus: "ATTENDING",
-        }),
-      });
+      const res = await publicPost(
+        "/api/public/rsvp",
+        { slug: "adaeze-and-emeka", guestName: `Nobody ${i}`, rsvpStatus: "ATTENDING" },
+        "10.9.9.1",
+      );
       statuses.push(res.status);
     }
     expect(statuses).toContain(429);
@@ -296,15 +299,11 @@ describe("public endpoint rate limiting", () => {
   it("returns 429 after repeated wishlist claim attempts", async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 8; i++) {
-      const res = await fetch(`${BASE}/api/public/wishlist-claim`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Origin: BASE },
-        body: JSON.stringify({
-          slug: "adaeze-and-emeka",
-          itemId: FAKE_ID,
-          guestName: `Nobody ${i}`,
-        }),
-      });
+      const res = await publicPost(
+        "/api/public/wishlist-claim",
+        { slug: "adaeze-and-emeka", itemId: FAKE_ID, guestName: `Nobody ${i}` },
+        "10.9.9.2",
+      );
       statuses.push(res.status);
     }
     expect(statuses).toContain(429);

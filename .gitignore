@@ -43,6 +43,7 @@ next-env.d.ts
 # local database
 prisma/dev.db*
 prisma/test.db*
+prisma/security-test.db*
 # playwright
 screenshots/
 test-results/

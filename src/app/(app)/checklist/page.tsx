@@ -43,8 +43,12 @@ export default function ChecklistPage() {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    api
+      .get<ChecklistTask[]>("/api/checklist")
+      .then(setTasks)
+      .catch(() => setError("Failed to load checklist"))
+      .finally(() => setLoading(false));
+  }, []);
 
   async function addTask(e: React.FormEvent) {
     e.preventDefault();

@@ -364,8 +364,15 @@ async function seedFunmilayo(userId: string) {
 
 async function main() {
   // Idempotent: remove previous demo users (cascade wipes their data), re-seed.
+  // Also purge throwaway e2e sign-up users (email like `e2e-<ts>@demo.ng`) so
+  // repeated test runs don't accumulate in the demo database.
   await prisma.user.deleteMany({
-    where: { email: { in: DEMO_USERS.map((u) => u.email) } },
+    where: {
+      OR: [
+        { email: { in: DEMO_USERS.map((u) => u.email) } },
+        { email: { startsWith: "e2e-" } },
+      ],
+    },
   });
 
   const ids: string[] = [];
